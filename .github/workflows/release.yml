@@ -84,7 +84,7 @@ jobs:
   mac:
     needs: check
     if: needs.check.outputs.build == 'true'
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
         with: { repository: Jimly234/presser, ref: '${{ needs.check.outputs.sha }}', token: '${{ secrets.PRESSER_TOKEN }}' }
