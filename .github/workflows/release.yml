@@ -10,8 +10,10 @@ name: Build and release Presser
 # One-time setup, in this repo's Settings > Secrets and variables > Actions:
 #   PRESSER_TOKEN  a GitHub fine-grained token with read access to Contents of Jimly234/presser
 #   EXPO_TOKEN     an Expo access token (expo.dev > Account settings > Access tokens)
-# Paused: builds now run on Codemagic (codemagic.yaml in the Presser repo). Run by hand only if needed.
+# Runs by itself every 15 minutes (a quick check, free on this public repo); builds only when something changed.
 on:
+  schedule:
+    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -34,7 +36,7 @@ jobs:
       ota: ${{ steps.v.outputs.ota }}
       mobile_sha: ${{ steps.v.outputs.mobile_sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - id: v
         env:
           SRC_TOKEN: ${{ secrets.PRESSER_TOKEN }}
@@ -56,9 +58,9 @@ jobs:
     if: needs.check.outputs.build == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { repository: Jimly234/presser, ref: '${{ needs.check.outputs.sha }}', token: '${{ secrets.PRESSER_TOKEN }}' }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis
       - run: npm ci
@@ -72,7 +74,7 @@ jobs:
       - name: Linux AppImage
         working-directory: apps/desktop
         run: npx electron-builder --linux --publish never
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: win-linux
           path: |
@@ -86,9 +88,9 @@ jobs:
     if: needs.check.outputs.build == 'true'
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { repository: Jimly234/presser, ref: '${{ needs.check.outputs.sha }}', token: '${{ secrets.PRESSER_TOKEN }}' }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       # the lockfile only lists Linux builds of some native tools (an npm bug): install fresh on the Mac
       - run: rm package-lock.json && npm install --no-audit --no-fund
@@ -105,7 +107,7 @@ jobs:
             n=$([ $a = arm64 ] && echo Presser-mac.dmg || echo Presser-mac-Intel.dmg)
             npx electron-builder --mac dmg --$a -c.mac.identity=null "-c.mac.artifactName=$n" --publish never
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: mac
           path: apps/desktop/release/Presser-mac*.dmg
@@ -115,9 +117,9 @@ jobs:
     if: needs.check.outputs.build == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { repository: Jimly234/presser, ref: '${{ needs.check.outputs.sha }}', token: '${{ secrets.PRESSER_TOKEN }}' }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - name: APK (reused when the phone app's version hasn't changed)
         env:
@@ -135,7 +137,7 @@ jobs:
             cd ../..
           fi
           echo "$MV" > android-version.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: android
           path: |
@@ -146,7 +148,7 @@ jobs:
     needs: [check, windows-linux, mac, android]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with: { path: out, merge-multiple: true }
       - name: Publish the release
         env:
@@ -165,11 +167,11 @@ jobs:
     if: always() && needs.check.result == 'success' && needs.check.outputs.ota == 'true' && needs.check.outputs.build == 'false'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { repository: Jimly234/presser, ref: '${{ needs.check.outputs.sha }}', token: '${{ secrets.PRESSER_TOKEN }}', path: src }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { path: rel }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm, cache-dependency-path: src/package-lock.json }
       - name: Send the update
         working-directory: src
@@ -189,7 +191,7 @@ jobs:
     if: needs.publish.result == 'success'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: |
           mkdir -p state && echo "${{ needs.check.outputs.mobile_sha }}" > state/mobile-sha
           git config user.name "presser-bot"; git config user.email "presser-bot@users.noreply.github.com"
