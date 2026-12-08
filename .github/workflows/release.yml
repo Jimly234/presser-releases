@@ -10,9 +10,8 @@ name: Build and release Presser
 # One-time setup, in this repo's Settings > Secrets and variables > Actions:
 #   PRESSER_TOKEN  a GitHub fine-grained token with read access to Contents of Jimly234/presser
 #   EXPO_TOKEN     an Expo access token (expo.dev > Account settings > Access tokens)
+# Paused: builds now run on Codemagic (codemagic.yaml in the Presser repo). Run by hand only if needed.
 on:
-  schedule:
-    - cron: '*/20 * * * *'
   workflow_dispatch:
 
 permissions:
