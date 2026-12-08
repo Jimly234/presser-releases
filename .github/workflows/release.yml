@@ -90,7 +90,8 @@ jobs:
         with: { repository: Jimly234/presser, ref: '${{ needs.check.outputs.sha }}', token: '${{ secrets.PRESSER_TOKEN }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - run: npm ci
+      # the lockfile only lists Linux builds of some native tools (an npm bug): install fresh on the Mac
+      - run: rm package-lock.json && npm install --no-audit --no-fund
       - run: npm run build -w apps/web
       - name: Mac (Apple silicon and Intel)
         working-directory: apps/desktop
