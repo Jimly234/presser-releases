@@ -103,8 +103,12 @@ jobs:
           $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           $d = "$PWD\apps\desktop"
           New-Item -ItemType Directory -Force out | Out-Null
+          # the animated uninstaller first (same window, no payload), then the setup window carrying both
           & $csc /nologo /codepage:65001 /utf8output /target:winexe /platform:x64 /optimize "/win32icon:$d\build\icon.ico" "/win32manifest:$d\installer\app.manifest" `
-            "/resource:core\Presser-Windows-Setup.exe,payload.exe" "/resource:core\size.txt,size.txt" `
+            /r:System.Windows.Forms.dll /r:System.Drawing.dll "/out:core\Uninstall Presser Global.exe" "$d\installer\Setup.cs"
+          $un = if (Test-Path "core\Uninstall Presser Global.exe") { @("/resource:core\Uninstall Presser Global.exe,uninstall.exe") } else { @() }
+          & $csc /nologo /codepage:65001 /utf8output /target:winexe /platform:x64 /optimize "/win32icon:$d\build\icon.ico" "/win32manifest:$d\installer\app.manifest" `
+            "/resource:core\Presser-Windows-Setup.exe,payload.exe" "/resource:core\size.txt,size.txt" $un `
             /r:System.Windows.Forms.dll /r:System.Drawing.dll "/out:out\Presser-Windows-Setup.exe" "$d\installer\Setup.cs"
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path out/Presser-Windows-Setup.exe)) {
             # never block a release: fall back to the plain installer and say so
