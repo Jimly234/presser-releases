@@ -76,12 +76,44 @@ jobs:
         run: npx electron-builder --linux --publish never
       - uses: actions/upload-artifact@v5
         with:
-          name: win-linux
+          name: win-core
           path: |
             apps/desktop/release/Presser-Windows-Setup.exe
-            apps/desktop/release/latest.yml
+            apps/desktop/release/size.txt
+      - uses: actions/upload-artifact@v5
+        with:
+          name: win-linux
+          path: |
             apps/desktop/release/Presser-linux.AppImage
             apps/desktop/release/latest-linux.yml
+
+  # wraps the installer above in Presser Global's own animated setup window (apps/desktop/installer/Setup.cs)
+  windows-setup:
+    needs: [check, windows-linux]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { repository: Jimly234/presser, ref: '${{ needs.check.outputs.sha }}', token: '${{ secrets.PRESSER_TOKEN }}', sparse-checkout: apps/desktop }
+      - uses: actions/download-artifact@v5
+        with: { name: win-core, path: core }
+      - name: Build the setup window
+        shell: pwsh
+        env: { VER: '${{ needs.check.outputs.ver }}' }
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          $d = "apps/desktop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          & $csc /nologo /target:winexe /platform:x64 /optimize "/win32icon:$d/build/icon.ico" "/win32manifest:$d/installer/app.manifest" `
+            "/resource:core/Presser-Windows-Setup.exe,payload.exe" "/resource:core/size.txt,size.txt" `
+            /r:System.Windows.Forms.dll /r:System.Drawing.dll "/out:out/Presser-Windows-Setup.exe" "$d/installer/Setup.cs"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $f = "out/Presser-Windows-Setup.exe"; $b = [IO.File]::ReadAllBytes($f)
+          $h = [Convert]::ToBase64String([Security.Cryptography.SHA512]::Create().ComputeHash($b))
+          $t = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ")
+          "version: $env:VER`nfiles:`n  - url: Presser-Windows-Setup.exe`n    sha512: $h`n    size: $($b.Length)`npath: Presser-Windows-Setup.exe`nsha512: $h`nreleaseDate: '$t'`n" | Set-Content -NoNewline -Encoding utf8NoBOM out/latest.yml
+          Get-ChildItem out; Get-Content out/latest.yml
+      - uses: actions/upload-artifact@v5
+        with: { name: win, path: out/* }
 
   mac:
     needs: check
@@ -145,11 +177,11 @@ jobs:
             android-version.txt
 
   publish:
-    needs: [check, windows-linux, mac, android]
+    needs: [check, windows-linux, windows-setup, mac, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v5
-        with: { path: out, merge-multiple: true }
+        with: { path: out, merge-multiple: true, pattern: '{win,win-linux,mac*,android*}' }
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
