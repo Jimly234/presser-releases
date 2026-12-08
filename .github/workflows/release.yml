@@ -129,8 +129,7 @@ jobs:
              && gh release download -R "$GITHUB_REPOSITORY" -p Presser-Android.apk -O Presser-Android.apk; then
             echo "Phone app $MV unchanged: reusing its APK"
           else
-            npm ci
-            cd apps/mobile
+            cd apps/mobile && npm ci --no-audit --no-fund
             URL=$(npx -y eas-cli@16 build -p android --profile preview --non-interactive --wait --json | jq -r '.[0].artifacts.buildUrl')
             curl -sfL -o ../../Presser-Android.apk "$URL"
             cd ../..
@@ -176,8 +175,7 @@ jobs:
         working-directory: src
         env: { EXPO_TOKEN: '${{ secrets.EXPO_TOKEN }}' }
         run: |
-          npm ci
-          cd apps/mobile && npx -y eas-cli@16 update --channel preview --message "Presser phone update" --non-interactive
+          cd apps/mobile && npm ci --no-audit --no-fund && npx -y eas-cli@16 update --channel preview --message "Presser phone update" --non-interactive
       - name: Remember what was sent
         working-directory: rel
         run: |
