@@ -184,12 +184,13 @@ jobs:
             Presser-Android.apk
             android-version.txt
 
+  # Windows, Linux and Android publish as soon as they are built; the Mac downloads are added when GitHub's Mac machines get to them
   publish:
-    needs: [check, windows-linux, windows-setup, mac, android]
+    needs: [check, windows-linux, windows-setup, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v5
-        with: { path: out, merge-multiple: true, pattern: '{win,win-linux,mac*,android*}' }
+        with: { path: out, merge-multiple: true, pattern: '{win,win-linux,android*}' }
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -200,6 +201,17 @@ jobs:
             --notes "Presser $VER. Installed copies update themselves from Help > Check for updates. Downloads: https://presserglobal.vercel.app/#get"
           B="https://github.com/$GITHUB_REPOSITORY/releases/latest/download"
           { echo "## Presser $VER is live"; for f in Presser-Windows-Setup.exe Presser-mac.dmg Presser-mac-Intel.dmg Presser-linux.AppImage Presser-Android.apk; do echo "- $B/$f"; done; } >> "$GITHUB_STEP_SUMMARY"
+
+  mac-attach:
+    needs: [check, mac, publish]
+    if: needs.mac.result == 'success' && needs.publish.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { path: out, merge-multiple: true, pattern: 'mac*' }
+      - name: Add the Mac downloads to the release
+        env: { GH_TOKEN: '${{ github.token }}', VER: '${{ needs.check.outputs.ver }}' }
+        run: gh release upload "v$VER" out/* -R "$GITHUB_REPOSITORY" --clobber
 
   phone-ota:
     # fixes to the phone app's code reach installed phones over the air, no new APK
